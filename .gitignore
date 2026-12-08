@@ -1,0 +1,9 @@
+node_modules/
+.out/
+frames*/
+snaps/
+check/
+*.mp4
+*.wav
+*.mov
+.DS_Store

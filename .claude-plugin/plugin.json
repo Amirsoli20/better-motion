@@ -1,0 +1,7 @@
+{
+  "name": "better-motion",
+  "version": "1.0.0",
+  "description": "Skills + toolkit that teach AI agents to script, storyboard, build, sound, render and review motion videos (desk style, editorial explainers, cinematic product films, talking heads).",
+  "license": "MIT",
+  "keywords": ["motion design", "video", "gsap", "reels", "shorts", "explainer", "animation"]
+}

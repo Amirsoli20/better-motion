@@ -1,0 +1,84 @@
+<!doctype html>
+<!-- Desk-style starter scene (Better Motion). 4 shots, ~12 s, 1080x1920, no asset files needed.
+     Copy this folder next to tools/ (paths below are ../../tools/...), then rewrite the SHOTS section from your storyboard.
+     Render:  node ../../tools/render.mjs scene.html --dur 12 --mp4 out_trial.mp4
+     Check:   node ../../tools/check-text.mjs scene.html check/                                   -->
+<html><head><meta charset="utf-8">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700;800;900&family=Instrument+Serif:ital@1&family=JetBrains+Mono:wght@700&family=Special+Elite&family=Caveat+Brush&family=Rubik+Mono+One&family=Permanent+Marker&display=block">
+<link rel="stylesheet" href="../../tools/lib/textures.css">
+<link rel="stylesheet" href="../../tools/lib/desk.css">
+</head><body>
+<script src="../../tools/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="../../tools/node_modules/gsap/dist/CustomEase.min.js"></script>
+<script src="../../tools/node_modules/@mojs/core/dist/mo.umd.js"></script>
+<script src="../../tools/node_modules/bounce.js/bounce.min.js"></script>
+<script src="../../tools/lib/rough.js"></script>
+<script src="../../tools/lib/desk.js"></script>
+<script>
+// Map SFX roles to YOUR library here (paths relative to the --sfxdir you give mix.mjs). Missing library? see skills/motion-sound.
+Desk.init({ shots: 4, pad: "green", sfx: { pop: "ui/pop.wav", click: "ui/click.wav", whoosh: "whooshes/whoosh.wav" } });
+const { tl, pad, darkPad, txt, paper, tag, tape, ticket, prop, stamp, drop, slap, rise, stampIn, wordBuild, typeOn, burst, ripple,
+        camSet, camTo, whip, zoomCut, tornWipe, drift, shake, cue, check, end, rLine, rCircle, rArrow } = Desk;
+
+// Fonts first: positions measured with fallback fonts are wrong. The renderer waits for window.__ready before frame 0.
+window.__ready = Desk.fonts().then(build);
+function build() {
+/* ============================ SHOTS ============================
+   Spec per shot (write it before coding):  S#: type | dur | VO line | main technique | camera | cut in/out | callout | sfx
+   S0 short/dark-pad 0.0-2.6  hook: "Nobody watches slides."         word build + slap tag, camera drifts in
+   S1 long/pad       2.6-6.4  "Motion is how you earn the 3 seconds" paper drops, typewriter line, rough circle on the key word
+   S2 short/dark-pad 6.4-9.0  "A new beat every second."            giant number, stamp, burst          (in: zoom cut)
+   S3 long/pad       9.0-12   CTA ticket                              ticket drop, pull back to the desk  (in: torn wipe)  */
+
+// ---- S0 · hook (short shot = close on the pad)
+darkPad(0);
+const h1 = txt(0, "Nobody", 110, 560, "print", 210, -2);
+const h2 = txt(0, "watches", 110, 780, "print", 210, -2);
+const h3 = txt(0, "slides.", 110, 1000, "print print--y", 230, -2);
+const t0 = tag(0, "sorry", 640, 1290, 6, 72);
+camSet(0, 0, { s: 1.08 }); drift(0, 2.6, { s: 1.0 });
+[h1, h2, h3].forEach((el, i) => rise(el, .15 + i * .22));
+slap(t0, 1.05);
+check(1.6, 0);
+
+// ---- S1 · long shot on the pad, objects around it
+whip(2.45, 1, .42);
+pad(1, -1);
+prop(1, "pencil", 700, 70, 420, 18, 3); prop(1, "mug", -120, 1560, 360, 0, 3);
+const p1 = paper(1, 150, 560, 780, 620, -2.5, "", `<div class="type" style="font-size:54px;line-height:1.25">Motion is how you<br>earn the first<br><b id="k3">3 seconds</b>.</div>`);
+const lab = tape(1, "rule no. 1", 330, 500, -4, 46);
+drop(p1, 2.75); drop(lab, 3.05, .4, { sfx: "click" });
+const k3 = Desk.pos(document.getElementById("k3"));                          // measure the word, never guess coordinates
+const ring = rCircle(1, k3.cx, k3.cy, k3.w * .62, k3.h * .85, { color: "#d42a1e", width: 7 });   // rough, boiling, multiplied into the paper
+ring.draw(tl, 4.0, .45);
+txt(1, "or they scroll", 520, 1240, "hand", 64, -4, 6);
+rise(document.querySelector("#c1 .hand"), 4.7, .5);
+drift(2.9, 3.4, { s: 1.04 });
+check(5.4, 1);
+
+// ---- S2 · zoom cut into the circled word, land on a short dark shot
+zoomCut(6.4, 1, k3.cx, k3.cy, 2);                                            // push into the circled word, land on shot 2
+darkPad(2, -1);
+const l2 = txt(2, "a new beat every", 140, 470, "print", 100, -3);
+const n = txt(2, "1s", 220, 640, "print print--y", 520, -3);
+const st = stamp(2, "RULE", 560, 1290, 10, true);
+rise(l2, 6.5, .45); rise(n, 6.75, .5);
+burst(2, 540, 900, 6.8, { n: 12 });
+stampIn(st, 7.7);
+check(8.3, 2);
+
+// ---- S3 · CTA, torn wipe in, pull back to show the pad on the desk
+tornWipe(9.0, 3, { s: 1.12 });
+pad(3, 1);
+prop(3, "sticky", 760, 1660, 260, 8, 3); prop(3, "ruler", -260, 40, 700, -12, 3);
+const tk = ticket(3, { kicker: "Better Motion", cta: "Make it move.", fine: "free, open source", no: "Nº 000001" }, 120, 780, 840, 340, -3);
+drop(tk, 9.25, .55);
+const arrow = rArrow(3, [[700, 1340], [620, 1240], [560, 1150]], { color: "#fff6c8", width: 7, screen: true });
+arrow.draw(tl, 10.1, .4);
+camTo(9.0, 3.0, 3, { s: .94, ease: "sine.out" });
+check(10.8, 3);
+
+end(12);
+}
+</script></body></html>

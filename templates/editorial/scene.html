@@ -1,0 +1,113 @@
+<!doctype html>
+<!-- Editorial explainer starter (Better Motion). 3 shots, ~10 s, 1080x1920, no asset files needed.
+     S0 article: paper push-in, text callout (dim + reveal), rough highlighter on the phrase the VO says
+     S1 map: dark short shot, contrast callout as a hard cut on the push's peak, radio waves, label
+     S2 chart: bright long shot, bars build, tabular counter, rough underline
+     Render: node ../../tools/render.mjs scene.html --dur 10 --mp4 out_trial.mp4  -->
+<html><head><meta charset="utf-8">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@500;800;900&family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@700&display=block">
+<link rel="stylesheet" href="../../tools/lib/textures.css">
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+html,body { width:1080px; height:1920px; overflow:hidden; background:#efece6; font-family:"Inter Tight",sans-serif; }
+.shot { position:absolute; inset:0; overflow:hidden; visibility:hidden; }
+.cam { position:absolute; inset:0; transform-origin:50% 50%; }
+/* S0 article */
+.s0 { background:#e9e6df; }
+.s0 .bg { position:absolute; inset:0; background:var(--tex-gridpaper), #f4f2ed; opacity:.7; }
+.article { position:absolute; left:110px; top:420px; width:860px; padding:70px 64px; background:var(--tex-paper) 0 0/360px, #fbfaf7; background-blend-mode:multiply; opacity:.96;
+  box-shadow:-6px 10px 24px rgba(40,30,20,.18), -1px 1px 2px rgba(40,30,20,.25); rotate:-1.5deg; }
+.kicker { font:700 22px/1 "JetBrains Mono"; letter-spacing:.14em; color:#8a3b2e; text-transform:uppercase; }
+.head { margin:26px 0 30px; font:400 92px/.98 "Instrument Serif"; color:#1d1b18; }
+.body { font:500 40px/1.42 "Inter Tight"; color:#2b2824; }
+/* S1 map */
+.s1 { background:#262626; }
+.s1 .grid { position:absolute; inset:-60px; background-image:linear-gradient(#323232 3px,transparent 3px),linear-gradient(90deg,#323232 3px,transparent 3px); background-size:72px 71px; }
+.land { position:absolute; background:var(--tex-grit) 0 0/600px, #8f8a7e; background-blend-mode:multiply; border-radius:46% 54% 40% 60% / 55% 38% 62% 45%; filter:url(#coast); }
+.callout { position:absolute; inset:0; backdrop-filter:contrast(.55) brightness(.62) saturate(.6); opacity:0;
+  -webkit-mask: radial-gradient(260px 220px at 600px 980px, transparent 70%, #000 100%); }
+.label { position:absolute; left:560px; top:1290px; font:800 64px/1 "Inter Tight"; color:#f4f1ea; letter-spacing:-.01em; opacity:0; }
+/* S2 chart */
+.s2 { background:#f7fafc; }
+.s2 .wash { position:absolute; inset:0; background:radial-gradient(ellipse 708px 1260px at 540px 960px, transparent 60%, rgba(255,255,255,.7) 100%); }
+.s2 .dots { position:absolute; inset:0; background:var(--tex-halftone-big); mix-blend-mode:overlay; opacity:.5; }
+.bars { position:absolute; left:150px; bottom:560px; width:780px; height:760px; display:flex; align-items:flex-end; gap:56px; border-bottom:6px solid #1d1b18; }
+.bar { flex:1; height:100%; background:var(--tex-halftone), #1d1b18; transform-origin:bottom; }
+.bar.hot { background:var(--tex-halftone), #d8452e; }
+.num { position:absolute; left:150px; top:300px; font:900 220px/1 "Inter Tight"; font-variant-numeric:tabular-nums; letter-spacing:-.03em; color:#1d1b18; }
+.cap { position:absolute; left:156px; top:540px; font:400 64px/1 "Instrument Serif"; font-style:italic; color:#3a3631; }
+/* universal finishing stack */
+.ca { position:absolute; inset:0; pointer-events:none; }
+</style></head><body>
+<svg width="0" height="0" style="position:absolute"><filter id="coast"><feTurbulence type="fractalNoise" baseFrequency=".018" numOctaves="4" seed="9"/><feDisplacementMap in="SourceGraphic" scale="70"/></filter></svg>
+
+<section class="shot s0" id="s0"><div class="cam"><div class="bg"></div>
+  <article class="article"><div class="kicker">Field notes · No. 12</div><h1 class="head">Why short videos feel faster than they are</h1>
+  <p class="body"><span class="dimmable">Viewers decide in the first seconds.</span> <span id="hit">A new visual beat every second</span> <span class="dimmable">keeps the eye busy while the voice does the explaining.</span></p></article>
+</div></section>
+
+<section class="shot s1" id="s1"><div class="cam"><div class="grid"></div>
+  <div class="land" style="left:120px;top:520px;width:560px;height:620px"></div>
+  <div class="land" style="left:470px;top:820px;width:420px;height:380px"></div>
+  <div class="land" style="left:300px;top:1180px;width:520px;height:420px"></div>
+  <div id="rings"></div>
+</div><div class="callout" id="callout"></div><div class="label" id="label">right here.</div></section>
+
+<section class="shot s2" id="s2"><div class="cam"><div class="wash"></div><div class="dots"></div>
+  <div class="num" id="num">0%</div><div class="cap" id="cap">watch to the end</div>
+  <div class="bars"><div class="bar"></div><div class="bar"></div><div class="bar"></div><div class="bar hot" id="hot"></div></div>
+</div></section>
+
+<div class="tex-vignette"></div><div class="tex-grain-overlay" style="opacity:.08"></div><div class="tex-halftone-overlay"></div>
+
+<script src="../../tools/node_modules/gsap/dist/gsap.min.js"></script>
+<script src="../../tools/node_modules/gsap/dist/CustomEase.min.js"></script>
+<script src="../../tools/node_modules/@mojs/core/dist/mo.umd.js"></script>
+<script src="../../tools/lib/rough.js"></script>
+<script>
+gsap.registerPlugin(CustomEase); CustomEase.create("snap", "0.7,0,0.2,1"); gsap.ticker.lagSmoothing(0);
+window.__sfx = []; window.__checks = []; window.__dur = 10;
+const cue = (t, f, g = .4) => window.__sfx.push([+t.toFixed(3), f, g]);
+const tl = gsap.timeline();
+const show = (id, t) => { tl.set(".shot", { visibility: "hidden" }, t); tl.set("#" + id, { visibility: "visible" }, t); };
+
+window.__ready = Promise.all(["500 40px 'Inter Tight'", "900 100px 'Inter Tight'", "400 92px 'Instrument Serif'", "700 22px 'JetBrains Mono'"].map(f => document.fonts.load(f))).then(build);
+function build() {
+  RoughInk.init();
+  // measure + create marks BEFORE any tween touches a transform (fromTo applies its from-state immediately)
+  const hl = RoughInk.highlightText(document.querySelector("#s0 .article"), document.getElementById("hit"), { color: "#f9d633" });
+  const cap = document.getElementById("cap"), r = cap.getBoundingClientRect();
+  const underline = RoughInk.line(document.querySelector("#s2 .cam"), [[r.left, r.bottom + 12], [r.left + r.width * .5, r.bottom + 18], [r.right, r.bottom + 10]], { color: "#d8452e", width: 7 });
+
+  // ---- S0 article (long, bright). Camera never still; text callout = dim all, push, reveal the phrase, highlighter at reading speed
+  show("s0", 0);
+  tl.fromTo("#s0 .cam", { scale: 1.12, y: 120 }, { scale: 1, y: 0, duration: .7, ease: "expo.out" }, 0); cue(0, "whooshes/whoosh.wav", .3);
+  tl.to("#s0 .cam", { scale: 1.06, duration: 3.2, ease: "sine.inOut" }, .7);
+  tl.to("#s0 .dimmable, #s0 .head, #s0 .kicker", { opacity: .2, duration: .3, ease: "power2.out" }, 1.4);   // dim everything but the phrase
+  tl.to("#s0 .cam", { scale: 1.16, y: -160, duration: .6, ease: "snap" }, 1.4);
+  hl.wipe(tl, 2.0, 1300); cue(2.0, "ui/marker.wav", .35);
+  window.__checks.push([3.4, "#s0"]);
+
+  // ---- S1 map (short, dark). Push-in whose velocity peak hits the contrast callout's HARD cut; radio waves; label
+  show("s1", 4.0); cue(3.9, "whooshes/whoosh.wav", .35);
+  tl.fromTo("#s1 .cam", { scale: 1 }, { scale: 1.35, transformOrigin: "600px 980px", duration: 1.0, ease: "power3.inOut" }, 4.0);
+  tl.set("#callout", { opacity: 1 }, 4.5); cue(4.5, "ui/breaker_click.wav", .45);          // hard cut, not a fade
+  [0, .35, .7].forEach(d => {
+    const r = new mojs.Shape({ parent: document.getElementById("rings"), left: 0, top: 0, x: 600, y: 980, shape: "circle", radius: { 20: 210 }, fill: "none", stroke: "#f4f1ea", strokeWidth: { 12: 1 }, duration: 1100, easing: "cubic.out" });
+    tl.call(() => r.replay(), null, 4.6 + d);
+  });
+  tl.fromTo("#label", { opacity: 0, y: 30 }, { opacity: 1, y: 0, duration: .35, ease: "expo.out" }, 4.8);
+  window.__checks.push([5.8, "#s1"]);
+
+  // ---- S2 chart (long, bright). Cut the curve in; bars build; tabular counter; rough underline on the caption
+  show("s2", 6.2); cue(6.1, "whooshes/whoosh.wav", .3);
+  tl.fromTo("#s2 .cam", { x: 220 }, { x: 0, duration: .55, ease: "expo.out" }, 6.2);
+  tl.to("#s2 .cam", { scale: 1.05, duration: 3.8, ease: "sine.inOut" }, 6.75);
+  tl.fromTo(".bar", { scaleY: 0 }, { scaleY: i => [.35, .5, .62, 1][i], duration: .6, ease: "expo.out", stagger: .09 }, 6.4); cue(6.4, "ui/tick.wav", .3);
+  const c = { v: 0 }; tl.to(c, { v: 73, duration: 1.1, ease: "power2.out", onUpdate: () => document.getElementById("num").textContent = Math.round(c.v) + "%" }, 6.5);
+  underline.draw(tl, 7.8, .45);
+  cue(7.8, "ui/marker.wav", .35);
+  window.__checks.push([8.6, "#s2"]);
+  tl.set({}, {}, 10);
+}
+</script></body></html>

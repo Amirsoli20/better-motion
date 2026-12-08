@@ -1,0 +1,92 @@
+<!doctype html>
+<!-- Cinemotion "live reel" skeleton (Better Motion). Loads the REAL pages of a site in 1920x1080 iframes and drives a flat 2D camera,
+     a drawn cursor, clicks and typing as a pure function of time t. Serve it from the SAME origin as the site (put it in the site's
+     public folder or serve both with one static server), then:
+        node ../../tools/snap.mjs reel.html snaps 0.5 2 4 6 --w 1920 --h 1080 --sheet
+        node ../../tools/render.mjs reel.html --w 1920 --h 1080 --fps 60 --dur 12 --preset landscape --mp4 film_16x9.mp4
+     Rules: flat camera only (zoom + pan), z >= 1 (never wider than the page), full-bleed every frame, desktop layout only. -->
+<html><head><meta charset="utf-8">
+<style>
+* { margin:0; padding:0; box-sizing:border-box; }
+html,body { width:100%; height:100%; overflow:hidden; background:#000; }
+#wrap { position:absolute; inset:0; overflow:hidden; }
+#stage { position:absolute; left:0; top:0; width:1920px; height:1080px; transform-origin:0 0; }
+#stage iframe { position:absolute; inset:0; width:1920px; height:1080px; border:0; visibility:hidden; background:#fff; }
+#cursor { position:absolute; left:0; top:0; width:34px; height:34px; z-index:5; pointer-events:none; transform-origin:4px 4px; }
+#whipblur { position:absolute; width:0; height:0; }
+</style></head><body>
+<svg id="whipblur"><filter id="wb" x="-5%" y="-5%" width="110%" height="110%"><feGaussianBlur id="wbs" stdDeviation="0 0" edgeMode="duplicate"/></filter></svg>
+<div id="wrap"><div id="stage">
+  <!-- one iframe per real page/route you film -->
+  <iframe id="p0" src="/"></iframe>
+  <iframe id="p1" src="/pricing"></iframe>
+  <svg id="cursor" viewBox="0 0 34 34"><path d="M4 3 L4 27 L10.5 21 L15 31 L19 29 L14.6 19.4 L23 19.4 Z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>
+</div></div>
+<script>
+/* =================== TABLES (edit these; rects come from ONE probe of the real pages) ===================
+   Camera keys per segment: [t, cx, cy, z, ease]   cx/cy = stage px the camera centres on, z >= 1 (1 = whole page fills the frame)
+   Eases: "out" expo.out (push/pull), "io" expo.inOut (between framed points), "in4"/"out4" whip halves, "lin" hold drift */
+const DUR = 12;
+const PAGES = [ // [t_from, t_to, iframe id]
+  [0, 6.2, "p0"], [6.2, DUR, "p1"],
+];
+const CAM = [
+  [0.0, 960, 540, 1.06, "lin"],   // hook: start slightly in so the drift has room (never zoom-out past the page)
+  [1.2, 960, 540, 1.02, "lin"],
+  [2.0, 760, 420, 2.2, "out"],    // PUSH-IN on the hero CTA (over-crop is good)
+  [3.6, 790, 430, 2.3, "lin"],    // hold drift
+  [4.4, 960, 540, 1.05, "out"],   // PULL-OUT to the full page
+  [6.05, 1500, 540, 1.05, "in4"], // whip exit (cut at 6.2 = peak speed)
+  [6.2, 300, 540, 1.05, "cut"],
+  [6.35, 960, 540, 1.05, "out4"], // whip enter
+  [7.5, 960, 600, 1.6, "io"],     // move between framed points
+  [DUR, 980, 610, 1.66, "lin"],
+];
+const WHIPS = [6.2];               // cut times (horizontal blur around them)
+const CURSOR = [                   // [t0, t1, x0, y0, x1, y1, arc]  stage px; arc bends the path
+  [2.2, 2.9, 1300, 800, 780, 430, -120],
+];
+const CLICKS = [[3.0, "p0", "a, button"]];          // [t, iframe, selector]  (edge-triggered, fires once)
+const TYPING = [];                                   // [t0, iframe, selector, "text", msPerChar]
+/* ========================================================================================================== */
+const E = { lin: p => p, out: p => p === 1 ? 1 : 1 - Math.pow(2, -10 * p), io: p => p < .5 ? Math.pow(2, 20 * p - 10) / 2 : (2 - Math.pow(2, -20 * p + 10)) / 2,
+  in4: p => p ** 4, out4: p => 1 - (1 - p) ** 4, cut: () => 1, pio: p => p < .5 ? 4 * p ** 3 : 1 - (-2 * p + 2) ** 3 / 2 };
+function camAt(t) {
+  let i = 0; while (i < CAM.length - 1 && CAM[i + 1][0] <= t) i++;
+  const a = CAM[i], b = CAM[Math.min(i + 1, CAM.length - 1)]; if (a === b) return a.slice(1, 4);
+  const p = Math.min(1, Math.max(0, (t - a[0]) / (b[0] - a[0]))), e = E[b[4]](p);
+  return [a[1] + (b[1] - a[1]) * e, a[2] + (b[2] - a[2]) * e, a[3] + (b[3] - a[3]) * e];
+}
+const stage = document.getElementById("stage"), wrap = document.getElementById("wrap"), cur = document.getElementById("cursor"), wbs = document.getElementById("wbs");
+const fired = new Set();
+function render(t) {
+  const W = innerWidth, H = innerHeight, S = Math.max(W / 1920, H / 1080);    // cover: works for 16:9 and a 9:16 crop of the desktop UI
+  let [cx, cy, z] = camAt(t); z = Math.max(1, z);
+  const hw = W / (2 * S * z), hh = H / (2 * S * z);                            // clamp so the page always covers the viewport (never show its edge)
+  cx = Math.min(1920 - hw, Math.max(hw, cx)); cy = Math.min(1080 - hh, Math.max(hh, cy));
+  stage.style.transform = `translate(${W / 2}px,${H / 2}px) scale(${S * z}) translate(${-cx}px,${-cy}px)`;
+  const page = (PAGES.find(([a, b]) => t >= a && t < b) || PAGES[PAGES.length - 1])[2];
+  for (const f of stage.querySelectorAll("iframe")) f.style.visibility = f.id === page ? "visible" : "hidden";
+  let blur = 0; for (const w of WHIPS) { const d = Math.abs(t - w); if (d < .15) blur = Math.max(blur, 12 * (1 - d / .15)); }
+  wbs.setAttribute("stdDeviation", `${blur.toFixed(1)} 0`); wrap.style.filter = blur > .3 ? "url(#wb)" : "none";
+  let shown = false;
+  for (const [t0, t1, x0, y0, x1, y1, arc] of CURSOR) if (t >= t0 - .3 && t <= t1 + 1.2) {
+    const p = E.pio(Math.min(1, Math.max(0, (t - t0) / (t1 - t0)))), mx = (x0 + x1) / 2, my = (y0 + y1) / 2 + arc;
+    const x = (1 - p) ** 2 * x0 + 2 * (1 - p) * p * mx + p * p * x1, y = (1 - p) ** 2 * y0 + 2 * (1 - p) * p * my + p * p * y1;
+    const press = CLICKS.some(([ct]) => t >= ct && t < ct + .18) ? .85 : 1;
+    cur.style.transform = `translate(${x}px,${y}px) scale(${press / (S * z) * 1.6})`; shown = true;
+  }
+  cur.style.visibility = shown ? "visible" : "hidden";
+  for (const [ct, id, sel] of CLICKS) { const k = "c" + ct; if (t >= ct && !fired.has(k)) { fired.add(k); try { document.getElementById(id).contentDocument.querySelector(sel)?.click(); } catch (e) {} } }
+  for (const [t0, id, sel, text, ms] of TYPING) { try { const el = document.getElementById(id).contentDocument.querySelector(sel); if (!el || t < t0) continue;
+    const n = Math.min(text.length, Math.floor((t - t0) * 1000 / (ms || 36))); if (el.value !== text.slice(0, n)) { el.value = text.slice(0, n); el.dispatchEvent(new Event("input", { bubbles: true })); } } catch (e) {} }
+}
+// hide the real cursor / scroll hints inside the pages (don't override their will-change)
+// (no setTimeout in __ready: timers follow the virtual clock, which doesn't run until the render starts)
+window.__ready = Promise.all([...stage.querySelectorAll("iframe")].map(f => new Promise(r => { if (f.contentDocument?.readyState === "complete" && f.contentDocument.URL !== "about:blank") r(); else f.addEventListener("load", r, { once: true }); })))
+  .then(() => { for (const f of stage.querySelectorAll("iframe")) try { const s = f.contentDocument.createElement("style"); s.textContent = "*{cursor:none!important}"; f.contentDocument.head.appendChild(s); } catch (e) {} });
+window.__dur = DUR;
+window.REEL = { seek: t => render(t), get t() { return performance.now() / 1000; } };
+const q = new URLSearchParams(location.search);                 // ?t=3.2 freezes a moment for framing checks
+const loop = () => { render(q.has("t") ? +q.get("t") : performance.now() / 1000 % DUR); requestAnimationFrame(loop); }; requestAnimationFrame(loop);   // follows the renderer's virtual clock
+</script></body></html>

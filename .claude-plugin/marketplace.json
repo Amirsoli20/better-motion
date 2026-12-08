@@ -1,0 +1,7 @@
+{
+  "name": "better-motion",
+  "owner": { "name": "Better Motion contributors" },
+  "plugins": [
+    { "name": "better-motion", "source": "./", "description": "Motion-video skills for AI agents: script, storyboard, desk/editorial/cinemotion styles, sound, render, review." }
+  ]
+}
